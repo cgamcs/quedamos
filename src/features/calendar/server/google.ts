@@ -7,19 +7,44 @@ import { auth } from "@/features/auth";
 import { externalBusy } from "../schema";
 
 export const FREEBUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
+/** Only the names/ids of the user's calendars (no events), to read busy time from all of them. */
+export const CALENDARLIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 const CACHE_MS = 15 * 60 * 1000;
+const API = "https://www.googleapis.com/calendar/v3";
 
 export async function googleCalendarAccount(userId: string) {
   const rows = await db
     .select({ id: account.id, scope: account.scope })
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, "google")));
-  return rows.find((r) => (r.scope ?? "").includes("calendar.freebusy")) ?? null;
+  const acc = rows.find((r) => (r.scope ?? "").includes("calendar.freebusy"));
+  return acc ? { ...acc, canListCalendars: (acc.scope ?? "").includes("calendar.calendarlist") } : null;
+}
+
+type CalendarListEntry = { id: string; summary?: string; primary?: boolean; selected?: boolean; accessRole?: string };
+
+/**
+ * The calendars to read: every calendar the user owns and shows in Google
+ * Calendar (e.g. "Personal" + "trabajo"). Without the list scope, only "primary".
+ */
+async function calendarsToRead(accessToken: string, canList: boolean): Promise<string[]> {
+  if (!canList) return ["primary"];
+  const res = await fetch(`${API}/users/me/calendarList?minAccessRole=owner&maxResults=250`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    console.error("[google calendarList]", res.status, await res.text());
+    return ["primary"];
+  }
+  const data = (await res.json()) as { items?: CalendarListEntry[] };
+  const ids = (data.items ?? []).filter((c) => c.primary || c.selected).map((c) => c.id);
+  return ids.length ? ids.slice(0, 50) : ["primary"];
 }
 
 /**
- * Reads only free/busy ranges (no titles) of the signed-in user's primary
- * calendar for [from, to] and caches them in external_busy for 15 minutes.
+ * Reads only free/busy ranges (no titles) of the signed-in user's calendars
+ * for [from, to] and caches them in external_busy for 15 minutes.
  * Runs with the user's own session; other members' data comes from their last sync.
  */
 export async function syncGoogleBusy(userId: string, from: Date, to: Date, { force = false } = {}) {
@@ -30,18 +55,24 @@ export async function syncGoogleBusy(userId: string, from: Date, to: Date, { for
 
   try {
     const token = await auth.api.getAccessToken({ body: { accountId: acc.id, userId }, headers: await headers() });
-    const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+    const ids = await calendarsToRead(token.accessToken, acc.canListCalendars);
+    const res = await fetch(`${API}/freeBusy`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), items: [{ id: "primary" }] }),
+      body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), items: ids.map((id) => ({ id })) }),
       cache: "no-store",
     });
     if (!res.ok) {
       console.error("[google freebusy]", res.status, await res.text());
       return { connected: true as const, error: true };
     }
-    const data = (await res.json()) as { calendars?: Record<string, { busy?: Array<{ start: string; end: string }> }> };
-    const ranges = data.calendars?.primary?.busy ?? [];
+    const data = (await res.json()) as {
+      calendars?: Record<string, { busy?: Array<{ start: string; end: string }>; errors?: Array<{ reason: string }> }>;
+    };
+    const ranges = Object.entries(data.calendars ?? {}).flatMap(([id, c]) => {
+      if (c.errors?.length) console.error("[google freebusy]", id, c.errors);
+      return c.busy ?? [];
+    });
     await db.transaction(async (tx) => {
       await tx
         .delete(externalBusy)

@@ -19,7 +19,7 @@ export type ExtraEvent = { id: string; title: string; startsAt: Date; endsAt: Da
  * One week (Mon–Sun) in the viewer's zone: Google busy ranges (synced on the
  * fly, cached 15 min), personal recurring blocks and any extra events (confirmed plans).
  */
-export async function buildWeek(userId: string, tz: string, monday: string, extra: ExtraEvent[] = []) {
+export async function buildWeek(userId: string, tz: string, monday: string, extra: ExtraEvent[] = [], { force = false } = {}) {
   const days = eachDay(monday, addDays(monday, 6));
   const from = zonedToUtc(monday, "00:00", tz);
   const to = zonedToUtc(addDays(monday, 7), "00:00", tz);
@@ -27,7 +27,7 @@ export async function buildWeek(userId: string, tz: string, monday: string, extr
   const google = await googleCalendarAccount(userId);
   let googleError = false;
   if (google) {
-    const r = await syncGoogleBusy(userId, from, to);
+    const r = await syncGoogleBusy(userId, from, to, { force });
     googleError = "error" in r && Boolean(r.error);
   }
   const [busy, blocks] = await Promise.all([google ? googleBusyBetween(userId, from, to) : Promise.resolve([]), listBusyBlocks(userId)]);

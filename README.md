@@ -30,7 +30,7 @@ Para probar sin correo real: deja `GMAIL_USER` vacío (los correos salen en la c
 
 1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto con el Gmail de la app.
 2. **APIs y servicios → Biblioteca**: habilita *Google Calendar API*.
-3. **Pantalla de consentimiento OAuth**: tipo *Externo*; agrega el permiso `.../auth/calendar.freebusy`; en **Usuarios de prueba** agrega los correos de tus amigos (en modo prueba solo ellos pueden entrar).
+3. **Pantalla de consentimiento OAuth**: tipo *Externo*; agrega los permisos `.../auth/calendar.freebusy` y `.../auth/calendar.calendarlist.readonly` (este último solo lee los nombres de tus calendarios, para tomar en cuenta todos y no solo el principal); en **Usuarios de prueba** agrega los correos de tus amigos (en modo prueba solo ellos pueden entrar).
 4. **Credenciales → Crear ID de cliente OAuth → Aplicación web**, con URI de redirección `http://localhost:3000/api/auth/callback/google` (y la de producción).
 5. Copia el ID y el secreto a `.env`.
 

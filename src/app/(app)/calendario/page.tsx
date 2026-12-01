@@ -10,7 +10,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 
 export const metadata: Metadata = { title: "Calendario" };
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ semana?: string; google?: string }> }) {
   const me = await requireUser();
   const sp = await searchParams;
   const today = dayInZone(new Date(), me.timezone);
@@ -23,6 +23,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       me.timezone,
       monday,
       plans.filter((p) => p.startsAt && p.endsAt).map((p) => ({ id: p.id, title: p.title, startsAt: p.startsAt!, endsAt: p.endsAt!, href: `/planes/${p.id}` })),
+      // Just (re)connected: read Google again instead of the 15-minute cache.
+      { force: sp.google === "ok" },
     ),
     listBusyBlocks(me.id),
     googleCalendarAccount(me.id),
@@ -41,9 +43,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <Card className="flex flex-col gap-3">
             <h2 className="font-semibold">Google Calendar</h2>
             <p className="text-sm text-ink-2">
-              {google ? "Conectado. Solo se lee si estás libre u ocupado, sin títulos ni detalles. Se actualiza cada 15 minutos." : "Conéctalo para no copiar a mano lo que ya tienes en tu calendario."}
+              {google ? "Conectado. Se lee si estás libre u ocupado en todos tus calendarios, sin títulos ni detalles. Se actualiza cada 15 minutos." : "Conéctalo para no copiar a mano lo que ya tienes en tu calendario."}
             </p>
-            <GoogleConnect enabled={env.googleEnabled} connected={Boolean(google)} />
+            <GoogleConnect enabled={env.googleEnabled} connected={Boolean(google)} allCalendars={Boolean(google?.canListCalendars)} />
           </Card>
           <Card className="flex flex-col gap-2">
             <h2 className="font-semibold">Bloques que se repiten</h2>
