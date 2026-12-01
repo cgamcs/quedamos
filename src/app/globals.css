@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* Tokens: light + dark from one declaration (color-scheme follows the OS). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f7f5, #0e1014);
+  --surface: light-dark(#ffffff, #181b22);
+  --surface-2: light-dark(#eef1fb, #1c2540);
+  --line: light-dark(#e4e4e0, #262a33);
+  --line-strong: light-dark(#c9cbd1, #3a3f4b);
+  --ink: light-dark(#16181d, #f2f3f5);
+  --ink-2: light-dark(#4a4f5c, #a3a8b5);
+  --accent: light-dark(#2448c9, #7c9bff);
+  --accent-ink: light-dark(#ffffff, #0e1014);
+  --yes: light-dark(#2448c9, #6f8ff5);
+  --maybe: light-dark(#b9c8f3, #34457a);
+  --no: light-dark(#ffffff, #181b22);
+  --warn-bg: light-dark(#fff4ea, #3b2a12);
+  --warn-ink: light-dark(#8a3b00, #f3b76b);
+  --danger: light-dark(#b42318, #ff8a80);
+
+  /* Motion (Emil Kowalski): strong ease-out, short durations. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-yes: var(--yes);
+  --color-maybe: var(--maybe);
+  --color-no: var(--no);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Pressable feedback: 0.97 on press, only transform animates. */
+.press {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+/* Native <dialog>: enter from 0.96 + fade, faster exit. Centered, so no transform-origin trick. */
+dialog.sheet {
+  margin: auto;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete;
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  &:not([open]) {
+    opacity: 0;
+    transform: scale(0.98);
+    transition-duration: 160ms;
+  }
+  &::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+    @starting-style {
+      transform: none;
+    }
+    &:not([open]) {
+      transform: none;
+    }
+  }
+}
+
+/* Grid cells change colour instantly-ish: they are tapped dozens of times. */
+.cell {
+  transition: background-color 90ms ease, border-color 90ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cell:hover {
+    border-color: var(--ink);
+  }
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--line-strong) 0 1px, transparent 1px 6px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
