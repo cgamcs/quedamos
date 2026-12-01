@@ -1,7 +1,7 @@
 import "server-only";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import { db } from "@/db/client";
-import { availability, user } from "@/db/schema";
+import { availability, groupMember, user } from "@/db/schema";
 import { getGroupForMember, listMembers } from "@/features/groups";
 import { plan, planOption, planRequired } from "../schema";
 
@@ -50,4 +50,14 @@ export async function getPlanForMember(planId: string, userId: string) {
 export async function optionIdsOfPlan(planId: string) {
   const rows = await db.select({ id: planOption.id }).from(planOption).where(eq(planOption.planId, planId));
   return new Set(rows.map((r) => r.id));
+}
+
+/** Confirmed plans of the user's groups that happen inside [from, to]. */
+export async function listDecidedPlansForUser(userId: string, from: Date, to: Date) {
+  return db
+    .select({ id: plan.id, title: plan.title, startsAt: plan.chosenStartsAt, endsAt: plan.chosenEndsAt })
+    .from(plan)
+    .innerJoin(groupMember, and(eq(groupMember.groupId, plan.groupId), eq(groupMember.userId, userId)))
+    .where(and(eq(plan.status, "decided"), lt(plan.chosenStartsAt, to), gt(plan.chosenEndsAt, from)))
+    .orderBy(asc(plan.chosenStartsAt));
 }

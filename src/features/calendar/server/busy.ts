@@ -47,7 +47,7 @@ export async function calendarBusyFor(userIds: string[], slots: SlotLike[]) {
       }
     }
     for (const e of external) {
-      if (s.startsAt < e.endsAt && e.startsAt < s.endsAt) busy.add(`${s.id}:${e.userId}`);
+      if (e.endsAt > e.startsAt && s.startsAt < e.endsAt && e.startsAt < s.endsAt) busy.add(`${s.id}:${e.userId}`);
     }
   }
   return { busy, withCalendar };

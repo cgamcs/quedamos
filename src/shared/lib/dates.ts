@@ -128,3 +128,15 @@ export const TIMEZONES = [
 export function planWindowDefaults(tz: string, now = new Date()) {
   return { today: dayInZone(now, tz), defaultEnd: dayInZone(new Date(now.getTime() + 13 * 86400000), tz) };
 }
+
+/** "YYYY-MM-DD" shifted by n days. */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Monday of the week that contains `day`. */
+export function mondayOf(day: string): string {
+  return addDays(day, -((weekdayOf(day) + 6) % 7));
+}
